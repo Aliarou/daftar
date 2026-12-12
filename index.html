@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>دفتر الفلوس</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#1f3a5f">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap">
+<style>
+/* Layout: sticky two-page switch, page total, then one ledger card per person (newest entry on top). */
+:root{--bg:#eef1f5;--card:#fff;--fg:#17202e;--muted:#5d697a;--line:#d5dbe4;--in:#0d7350;--out:#a8432a;--on:#fff;
+--display:'Alexandria','IBM Plex Sans Arabic',Tahoma,sans-serif;--body:'IBM Plex Sans Arabic',Tahoma,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10151d;--card:#18202b;--fg:#e9eef5;--muted:#98a5b8;--line:#2c3746;--in:#4fc99a;--out:#f08d72;--on:#0d1218;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10151d;--card:#18202b;--fg:#e9eef5;--muted:#98a5b8;--line:#2c3746;--in:#4fc99a;--out:#f08d72;--on:#0d1218;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.6 var(--body);direction:rtl;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+.wrap{max-width:1100px;margin:auto;padding-block:16px 40px;--tone:var(--in)}
+.wrap.out{--tone:var(--out)}
+h1{font:800 1.5rem var(--display);margin:0 0 10px}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background:var(--bg);display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-block:8px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 14px;font-weight:600}
+button:disabled,input:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:2px solid var(--tone);outline-offset:2px}
+nav button[aria-pressed="true"]{background:var(--tone);border-color:var(--tone);color:var(--on)}
+.total{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;border-bottom:3px double var(--tone);padding-block:10px;margin-bottom:14px}
+.total b{font:800 1.7rem var(--display);color:var(--tone);font-variant-numeric:tabular-nums}
+.status{color:var(--muted);font-size:.85rem;margin:0 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));gap:14px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--tone);border-radius:12px;padding:12px;min-width:0}
+input{width:100%;min-width:0;background:transparent;border:1px solid var(--line);border-radius:9px;padding:8px 10px}
+input.name{font:600 1.05rem var(--display);border-width:0 0 2px;border-radius:0;padding-inline:2px}
+.add{display:flex;gap:8px;margin-top:10px}
+.add button{background:var(--tone);border-color:var(--tone);color:var(--on);white-space:nowrap}
+.err{color:var(--out);font-size:.82rem;margin:6px 0 0}
+ul{list-style:none;margin:10px 0 0;padding:0;max-height:320px;overflow-y:auto}
+li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding-block:8px;border-top:1px dashed var(--line)}
+li .amt{font-weight:600;font-variant-numeric:tabular-nums;flex:1;overflow-wrap:anywhere}
+li .date{color:var(--muted);font-size:.85rem;font-variant-numeric:tabular-nums}
+li button{padding:2px 10px;font-size:.8rem;font-weight:500}
+li button.danger{color:var(--out);border-color:var(--out)}
+li label{flex:1 1 120px;font-size:.8rem;color:var(--muted)}
+.sum{display:flex;justify-content:space-between;border-top:2px solid var(--line);padding-top:8px;font-weight:600;font-variant-numeric:tabular-nums}
+.empty{color:var(--muted);font-size:.85rem}
+[hidden]{display:none!important}
+body{margin:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.card.open{cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.title{font:600 1.15rem var(--display);margin:0;padding-bottom:6px;border-bottom:2px solid var(--line);overflow-wrap:anywhere;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.go{width:100%;margin-top:10px;color:var(--tone)}
+.tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tools button{padding:4px 12px;font-size:.85rem;font-weight:500}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.file{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 14px;font-weight:600}
+button.danger{color:var(--out);border-color:var(--out)}
+.err:empty{display:none}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--fg);max-width:min(92vw,360px);padding:18px}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+</style>
+</head>
+<body>
+<main class="wrap" id="wrap">
+<h1>دفتر الفلوس</h1>
+<button id="install" hidden style="width:100%;margin-bottom:8px">تثبيت التطبيق على الموبايل</button>
+<nav><button id="tab-in" aria-pressed="true">المستلم</button><button id="tab-out" aria-pressed="false">الدفعات المدفوعة</button></nav>
+<section id="home">
+  <div class="total"><span id="total-label"></span><b id="total"></b></div>
+  <p class="status">اكتب الاسم واحفظه، وبعدين اضغط على الكارت لفتح سجله. السهمين بيغيروا مكانه، وضغطة مطولة بتحذفه.</p>
+  <div class="grid" id="people"></div>
+  <p class="row"><button id="export">حفظ نسخة احتياطية</button><label class="file">استرجاع نسخة<input id="import" type="file" accept=".json,application/json" hidden></label></p>
+  <p class="status">البيانات محفوظة على موبايلك فقط. مسح التطبيق يمسحها، فاحفظ نسخة احتياطية.</p>
+</section>
+<section id="person" hidden>
+  <p><button id="back">→ كل الأسامي</button></p>
+  <div id="books"></div>
+</section>
+<p class="err" id="error" role="alert"></p>
+</main>
+<dialog id="confirm"><p id="confirm-text"></p><div class="row"><button class="danger" id="yes">تأكيد</button><button id="no">إلغاء</button></div></dialog>
+<script>
+'use strict';
+const KEY='daftar-v3',OLD='daftar-v2';
+const SLOTS={in:5,out:10};
+const BOOKS={in:{title:'الدفعات المستلمة',verb:'وصلني'},out:{title:'الدفعات اللي سلمتها',verb:'سلمت'}};
+const $=id=>document.getElementById(id);
+const nf=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const blank=()=>({id:uid(),name:'',entries:[]});
+function el(tag,props,...kids){const e=document.createElement(tag);Object.assign(e,props||{});e.append(...kids);return e}
+function pad(a,n){while(a.length<n)a.push(blank());return a}
+function clean(d){
+  const list=a=>(Array.isArray(a)?a:[]).map(e=>{
+    const x={id:String(e.id),amount:Number(e.amount),date:String(e.date),at:Number(e.at)||0};
+    if(!(x.amount>0)||!/^\d{4}-\d\d-\d\d$/.test(x.date))throw new Error('bad');return x});
+  const slot=(p,entries)=>({id:String(p.id),name:String(p.name||''),entries:list(entries)});
+  const out={};
+  if(d&&Array.isArray(d.people)){ /* older version: one shared list of names */
+    for(const k in SLOTS)out[k]=pad(d.people.filter(p=>p.name&&((p[k]||[]).length||!((p.in||[]).length+(p.out||[]).length))).map(p=>slot(p,p[k])),SLOTS[k]);
+  }else{
+    if(!d||!Array.isArray(d.in)||!Array.isArray(d.out))throw new Error('bad');
+    for(const k in SLOTS)out[k]=pad(d[k].map(p=>slot(p,p.entries)),SLOTS[k]);
+  }
+  return out;
+}
+let tab='in';
+const sorted=a=>[...a].sort((x,y)=>y.date.localeCompare(x.date)||y.at-x.at);
+const showDate=d=>d.split('-').reverse().join('/');
+let data={in:pad([],SLOTS.in),out:pad([],SLOTS.out)},broken=false,current=null,edit=null,renaming=null;
+const cap=window.Capacitor;
+const FS=cap&&cap.isNativePlatform&&cap.isNativePlatform()?cap.Plugins.Filesystem:null;
+let queue=Promise.resolve();
+async function load(){
+  if(!FS){try{const raw=localStorage.getItem(KEY)||localStorage.getItem(OLD);if(raw)data=clean(JSON.parse(raw))}catch(e){broken=true}return}
+  let names;
+  try{names=(await FS.readdir({path:'',directory:'DATA'})).files.map(f=>f.name||f)}catch(e){broken=true;return}
+  const found=['daftar.json','daftar.bak'].filter(n=>names.includes(n));
+  for(const path of found){
+    try{data=clean(JSON.parse((await FS.readFile({path,directory:'DATA',encoding:'utf8'})).data));return}catch(e){}
+  }
+  if(found.length)broken=true;
+}
+function save(){
+  if(broken){$('error').textContent='تعذّرت قراءة البيانات القديمة، فلن يتم الحفظ فوقها. استرجع نسخة احتياطية.';return}
+  if(FS){
+    const text=JSON.stringify(data);
+    queue=queue.then(async()=>{
+      for(const path of ['daftar.json','daftar.bak'])await FS.writeFile({path,data:text,directory:'DATA',encoding:'utf8'});
+      $('error').textContent='';
+    }).catch(()=>{$('error').textContent='لم يتم الحفظ. تأكد أن فيه مساحة على الموبايل.'});
+    return;
+  }
+  try{localStorage.setItem(KEY,JSON.stringify(data));$('error').textContent=''}
+  catch(e){$('error').textContent='لم يتم الحفظ. تأكد أن المتصفح ليس في وضع التصفح الخفي وأن فيه مساحة.'}
+}
+function onSubmit(form,fn){
+  const b=form.querySelector('button');b.type='button';b.onclick=fn;
+  form.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();fn()}});
+  form.addEventListener('submit',e=>e.preventDefault());
+}
+const sum=a=>a.reduce((t,e)=>t+e.amount,0);
+const person=()=>data[tab].find(p=>p.id===current);
+function parseAmount(s){
+  const t=String(s).replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[۰-۹]/g,d=>d.charCodeAt(0)-1776).replace(/٫/g,'.').replace(/[,٬\s]/g,'');
+  return /^\d+(\.\d+)?$/.test(t)&&Number(t)>0?Number(t):null;
+}
+function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function ask(text,done){
+  $('confirm-text').textContent=text;
+  $('yes').onclick=()=>{$('confirm').close();done()};
+  $('confirm').showModal();$('no').focus();
+}
+$('no').onclick=()=>$('confirm').close();
+/* long press (touch) or right click (computer) */
+function longPress(node,fn){
+  let timer,fired=false,x,y;
+  const stop=()=>clearTimeout(timer);
+  const fire=()=>{stop();if(fired)return;fired=true;fn()};
+  node.addEventListener('pointerdown',e=>{fired=false;x=e.clientX;y=e.clientY;stop();if(e.button===0)timer=setTimeout(fire,700)});
+  node.addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-x,e.clientY-y)>10)stop()});
+  ['pointerup','pointercancel','pointerleave'].forEach(n=>node.addEventListener(n,stop));
+  node.addEventListener('contextmenu',e=>{e.preventDefault();fire()});
+  node.addEventListener('click',e=>{if(fired){e.preventDefault();e.stopImmediatePropagation();fired=false}},true);
+}
+function removePerson(p){
+  if(!p.name)return;
+  ask('حذف «'+p.name+'» وكل سجلاته؟ لا يمكن التراجع.',()=>{
+    Object.assign(p,blank());current=null;renaming=null;save();render();
+  });
+}
+function show(t){tab=t;edit=null;renaming=null;current=null;render()}
+function move(i,step){
+  const a=data[tab],j=i+step;
+  if(j<0||j>=a.length)return;
+  [a[i],a[j]]=[a[j],a[i]];save();render();
+}
+function nameForm(p,label){
+  const input=el('input',{className:'name',id:'name-'+p.id,value:p.name,placeholder:label,maxLength:60,autocomplete:'off'});
+  input.setAttribute('aria-label',label);
+  const actions=el('div',{className:'add'},el('button',{textContent:'حفظ الاسم'}));
+  if(p.name)actions.append(el('button',{type:'button',textContent:'إلغاء',onclick(){renaming=null;render()}}));
+  const form=el('form',null,input,actions);
+  onSubmit(form,()=>{const n=input.value.trim();if(n){p.name=n;renaming=null;save();render()}else input.focus()});
+  return form;
+}
+function renderHome(){
+  const all=data[tab];
+  $('total').textContent=nf.format(all.reduce((t,p)=>t+sum(p.entries),0));
+  $('total-label').textContent=tab==='in'?'إجمالي المستلم':'إجمالي المدفوع';
+  $('people').replaceChildren(...all.map((p,i)=>{
+    const label='الاسم '+(i+1);
+    const stop=fn=>ev=>{ev.stopPropagation();fn()};
+    const tool=(text,fn,off,aria)=>{const b=el('button',{type:'button',textContent:text,disabled:off,onclick:stop(fn)});if(aria)b.setAttribute('aria-label',aria);
+      b.addEventListener('pointerdown',e=>e.stopPropagation());return b};
+    const arrows=[tool('▲',()=>move(i,-1),i===0,'حرّك لفوق'),tool('▼',()=>move(i,1),i===all.length-1,'حرّك لتحت')];
+    if(renaming===p.id)return el('section',{className:'card'},nameForm(p,label));
+    if(!p.name)return el('section',{className:'card'},nameForm(p,label),el('div',{className:'tools'},...arrows));
+    const last=sorted(p.entries).slice(0,3).map(e=>el('li',null,el('span',{className:'amt',textContent:BOOKS[tab].verb+' '+nf.format(e.amount)}),el('span',{className:'date',textContent:showDate(e.date)})));
+    if(!last.length)last.push(el('li',{className:'empty',textContent:'لسه مفيش مبالغ مكتوبة.'}));
+    const card=el('section',{className:'card open',onclick(){go(p.id)}},el('p',{className:'title',textContent:p.name}),el('ul',null,...last),
+      el('div',{className:'sum'},el('span',{textContent:'الإجمالي'}),el('b',{textContent:nf.format(sum(p.entries))})),
+      el('button',{className:'go',textContent:'افتح وسجّل'}),
+      el('div',{className:'tools'},...arrows,tool('تعديل الاسم',()=>{renaming=p.id;render()})));
+    longPress(card,()=>removePerson(p));
+    return card;
+  }));
+}
+function book(p,k){
+  const {verb}=BOOKS[k];
+  const input=el('input',{id:'amt-'+k,inputMode:'decimal',placeholder:verb+' كام؟',autocomplete:'off'});
+  input.setAttribute('aria-label','المبلغ');
+  const err=el('p',{className:'err'});
+  const form=el('form',{className:'add'},input,el('button',{type:'submit',textContent:'سجّل'}));
+  onSubmit(form,()=>{
+    const v=parseAmount(input.value);
+    if(v===null){err.textContent='اكتب المبلغ أرقام بس، مثلاً 5000.';return}
+    p.entries.push({id:uid(),amount:v,date:today(),at:Date.now()});save();render();
+  });
+  const rows=sorted(p.entries);
+  const list=el('ul',null,...rows.map(e=>{
+    if(edit&&edit.id===e.id){
+      const a=el('input',{id:'edit-amount',inputMode:'decimal',value:edit.amount,oninput(){edit.amount=this.value}});
+      const d=el('input',{id:'edit-date',type:'date',value:edit.date,oninput(){edit.date=this.value}});
+      const msg=el('p',{className:'err'});
+      return el('li',null,el('label',null,'المبلغ',a),el('label',null,'التاريخ',d),
+        el('button',{textContent:'حفظ',onclick(){
+          const v=parseAmount(edit.amount);
+          if(v===null||!edit.date){msg.textContent='اكتب مبلغ صحيح وتاريخ.';return}
+          e.amount=v;e.date=edit.date;edit=null;save();render()}}),
+        el('button',{textContent:'إلغاء',onclick(){edit=null;render()}}),msg);
+    }
+    return el('li',null,el('span',{className:'amt',textContent:verb+' '+nf.format(e.amount)}),
+      el('span',{className:'date',textContent:showDate(e.date)}),
+      el('button',{textContent:'تعديل',onclick(){edit={id:e.id,amount:String(e.amount),date:e.date};render()}}),
+      el('button',{className:'danger',textContent:'مسح',onclick(){ask('مسح دفعة '+nf.format(e.amount)+'؟',()=>{p.entries=p.entries.filter(x=>x!==e);save();render()})}}));
+  }));
+  if(!rows.length)list.append(el('li',{className:'empty',textContent:'لسه مفيش دفعات.'}));
+  const title=el('p',{className:'title',textContent:p.name});
+  longPress(title,()=>removePerson(p));
+  return el('section',{className:'card'},title,form,err,list,
+    el('div',{className:'sum'},el('span',{textContent:'الإجمالي'}),el('span',{textContent:nf.format(sum(p.entries))})));
+}
+function render(){
+  const p=person();
+  $('wrap').classList.toggle('out',tab==='out');
+  for(const t in BOOKS)$('tab-'+t).setAttribute('aria-pressed',t===tab);
+  $('home').hidden=!!(p&&p.name);$('person').hidden=!(p&&p.name);
+  if(!p||!p.name){current=null;renderHome();return}
+  $('books').replaceChildren(book(p,tab));
+}
+function go(id){current=id;edit=null;render();scrollTo(0,0);if(id){try{history.pushState({id},'')}catch(e){}}}
+addEventListener('popstate',e=>{current=e.state&&e.state.id||null;edit=null;render()});
+$('tab-in').onclick=()=>show('in');$('tab-out').onclick=()=>show('out');
+$('back').onclick=()=>go(null);
+$('export').onclick=async()=>{
+  const filename='daftar-'+today()+'.json',text=JSON.stringify(data);
+  try{
+    if(FS){
+      const r=await FS.writeFile({path:filename,data:text,directory:'CACHE',encoding:'utf8'});
+      await cap.Plugins.Share.share({title:'نسخة دفتر الفلوس',url:r.uri});return;
+    }
+    const dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null;
+    if(dl){await dl.save({filename,data:text});return}
+    const a=el('a',{href:URL.createObjectURL(new Blob([text],{type:'application/json'})),download:filename});
+    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  }catch(e){$('error').textContent='لم يتم حفظ النسخة.'}
+};
+$('import').onchange=async function(){
+  const f=this.files[0];this.value='';if(!f)return;
+  try{const next=clean(JSON.parse(await f.text()));
+    ask('استرجاع النسخة هيستبدل كل البيانات الحالية. متأكد؟',()=>{data=next;broken=false;save();render()});
+  }catch(e){$('error').textContent='الملف ده مش نسخة احتياطية صحيحة.'}
+};
+addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){try{data=clean(JSON.parse(e.newValue));render()}catch(x){}}});
+load().then(()=>{render();save()});
+let prompt_;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt_=e;$('install').hidden=false});
+$('install').onclick=async()=>{if(!prompt_)return;prompt_.prompt();await prompt_.userChoice;prompt_=null;$('install').hidden=true};
+addEventListener('appinstalled',()=>{$('install').hidden=true});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+</script>
+</body>
+</html>
